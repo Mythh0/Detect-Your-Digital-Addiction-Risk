@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DigitDetox — AI Addiction Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0f1620;
+    --surface2: #162030;
+    --border: rgba(255,255,255,0.07);
+    --accent-green: #00e5a0;
+    --accent-yellow: #f5c542;
+    --accent-red: #ff4b6e;
+    --accent-blue: #3ecfff;
+    --text: #e8f0fe;
+    --muted: #5a7080;
+    --low: #00e5a0;
+    --medium: #f5c542;
+    --high: #ff4b6e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .orb { position: fixed; border-radius: 50%; filter: blur(120px); opacity: 0.10; pointer-events: none; z-index: 0; animation: orbPulse 8s ease-in-out infinite; }
+  .orb1 { width:500px; height:500px; background:#00e5a0; top:-150px; left:-100px; }
+  .orb2 { width:400px; height:400px; background:#3ecfff; bottom:-100px; right:-100px; animation-delay:4s; }
+
+  @keyframes orbPulse { 0%,100%{opacity:.08;transform:scale(1)} 50%{opacity:.15;transform:scale(1.1)} }
+
+  .container { position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:0 24px 60px; }
+
+  /* ── Header ── */
+  header { display:flex; align-items:center; justify-content:space-between; padding:32px 0 40px; border-bottom:1px solid var(--border); margin-bottom:40px; }
+
+  .logo { display:flex; align-items:center; gap:14px; }
+  .logo-icon { width:44px; height:44px; background:linear-gradient(135deg,var(--accent-green),var(--accent-blue)); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:22px; }
+  .logo-text { font-family:'Syne',sans-serif; font-weight:800; font-size:22px; letter-spacing:-0.5px; }
+  .logo-text span { color:var(--accent-green); }
+
+  .header-right { display:flex; align-items:center; gap:12px; }
+
+  .status-badge { display:flex; align-items:center; gap:8px; background:rgba(0,229,160,0.08); border:1px solid rgba(0,229,160,0.2); padding:8px 16px; border-radius:100px; font-size:12px; color:var(--accent-green); letter-spacing:.5px; }
+  .status-dot { width:7px; height:7px; border-radius:50%; background:var(--accent-green); animation:pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,229,160,.5)} 50%{opacity:.7;box-shadow:0 0 0 6px rgba(0,229,160,0)} }
+
+  /* Phone connection badge */
+  .phone-badge { display:flex; align-items:center; gap:8px; padding:8px 14px; border-radius:100px; font-size:11px; letter-spacing:.5px; border:1px solid; cursor:default; transition:all .3s; }
+  .phone-badge.connected    { background:rgba(0,229,160,.08); border-color:rgba(0,229,160,.25); color:var(--accent-green); }
+  .phone-badge.disconnected { background:rgba(255,75,110,.08); border-color:rgba(255,75,110,.25); color:var(--high); }
+  .phone-badge.checking     { background:rgba(62,207,255,.08); border-color:rgba(62,207,255,.25); color:var(--accent-blue); }
+
+  /* ── Live data banner ── */
+  .live-banner { display:none; align-items:center; gap:14px; background:rgba(0,229,160,.07); border:1px solid rgba(0,229,160,.2); border-radius:14px; padding:14px 20px; margin-bottom:24px; animation:slideDown .4s ease; }
+  .live-banner.show { display:flex; }
+  @keyframes slideDown { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+  .live-banner-dot { width:10px; height:10px; border-radius:50%; background:var(--accent-green); animation:pulse 1.5s infinite; flex-shrink:0; }
+  .live-banner-text { font-size:12px; color:var(--accent-green); flex:1; }
+  .live-banner-time { font-size:11px; color:var(--muted); }
+
+  /* ── Tabs ── */
+  .tabs { display:flex; gap:4px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:4px; margin-bottom:32px; width:fit-content; }
+  .tab { padding:9px 20px; border-radius:9px; font-family:'DM Mono',monospace; font-size:12px; letter-spacing:.5px; cursor:pointer; border:none; background:transparent; color:var(--muted); transition:all .2s; }
+  .tab.active { background:var(--surface2); color:var(--text); border:1px solid var(--border); }
+
+  /* ── Hero ── */
+  .hero { text-align:center; margin-bottom:48px; }
+  .hero h1 { font-family:'Syne',sans-serif; font-size:clamp(32px,5vw,54px); font-weight:800; line-height:1.05; letter-spacing:-2px; margin-bottom:14px; }
+  .hero h1 .highlight { background:linear-gradient(90deg,var(--accent-green),var(--accent-blue)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+  .hero p { color:var(--muted); font-size:14px; letter-spacing:.3px; max-width:480px; margin:0 auto; }
+
+  /* ── Grid ── */
+  .main-grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start; }
+  @media(max-width:768px){ .main-grid{ grid-template-columns:1fr; } }
+
+  /* ── Card ── */
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:28px; position:relative; overflow:hidden; transition:border-color .3s; }
+  .card:hover { border-color:rgba(255,255,255,.12); }
+
+  .card-label { font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:20px; display:flex; align-items:center; gap:8px; }
+  .card-label::before { content:''; display:block; width:16px; height:1px; background:var(--muted); }
+
+  /* ── Form ── */
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+  .field { display:flex; flex-direction:column; gap:8px; }
+  .field label { font-size:11px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); }
+  .field-wrapper { position:relative; display:flex; align-items:center; }
+  .field input { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:12px 50px 12px 14px; color:var(--text); font-family:'DM Mono',monospace; font-size:14px; transition:border-color .2s,box-shadow .2s; -moz-appearance:textfield; }
+  .field input::-webkit-outer-spin-button,.field input::-webkit-inner-spin-button{-webkit-appearance:none}
+  .field input:focus { outline:none; border-color:rgba(0,229,160,.4); box-shadow:0 0 0 3px rgba(0,229,160,.06); }
+  .field input.from-phone { border-color:rgba(0,229,160,.5); background:rgba(0,229,160,.05); }
+  .field-unit { position:absolute; right:12px; font-size:10px; color:var(--muted); pointer-events:none; }
+
+  /* ── Sliders ── */
+  .sliders-section { display:flex; flex-direction:column; gap:16px; margin-bottom:24px; }
+  .slider-field label { font-size:11px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); display:block; margin-bottom:8px; }
+  .range-row { display:flex; align-items:center; gap:12px; }
+  .range-row input[type=range] { flex:1; -webkit-appearance:none; height:4px; background:var(--surface2); border-radius:4px; outline:none; padding:0; border:none; box-shadow:none; }
+  .range-row input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:var(--accent-green); cursor:pointer; box-shadow:0 0 8px rgba(0,229,160,.5); transition:transform .2s; }
+  .range-row input[type=range]::-webkit-slider-thumb:hover { transform:scale(1.2); }
+
+  /* ── Source toggle ── */
+  .source-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; padding:10px 14px; background:var(--surface2); border-radius:10px; border:1px solid var(--border); }
+  .source-label { font-size:11px; color:var(--muted); letter-spacing:.5px; }
+  .source-toggle { display:flex; gap:6px; }
+  .src-btn { padding:5px 12px; border-radius:7px; font-size:10px; letter-spacing:.5px; cursor:pointer; border:1px solid var(--border); background:transparent; color:var(--muted); font-family:'DM Mono',monospace; transition:all .2s; }
+  .src-btn.active { background:rgba(0,229,160,.12); border-color:rgba(0,229,160,.3); color:var(--accent-green); }
+
+  /* ── Button ── */
+  .btn-analyze { width:100%; padding:16px; background:linear-gradient(135deg,var(--accent-green),var(--accent-blue)); border:none; border-radius:12px; color:#080c10; font-family:'Syne',sans-serif; font-weight:700; font-size:15px; letter-spacing:.5px; cursor:pointer; transition:opacity .2s,transform .2s; }
+  .btn-analyze:hover { opacity:.92; transform:translateY(-1px); }
+  .btn-analyze.loading { opacity:.7; pointer-events:none; }
+  .spinner { display:none; width:16px; height:16px; border:2px solid rgba(0,0,0,.3); border-top-color:#080c10; border-radius:50%; animation:spin .7s linear infinite; margin:0 auto; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+
+  /* ── Results ── */
+  .results-panel { display:flex; flex-direction:column; gap:20px; }
+
+  .risk-meter-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:28px; text-align:center; transition:border-color .5s; }
+  .risk-score-circle { width:140px; height:140px; border-radius:50%; margin:0 auto 20px; display:flex; flex-direction:column; align-items:center; justify-content:center; background:var(--surface2); border:3px solid var(--border); position:relative; transition:border-color .5s,box-shadow .5s; }
+  .risk-score-circle .score-num { font-family:'Syne',sans-serif; font-weight:800; font-size:42px; line-height:1; transition:color .5s; }
+  .risk-score-circle .score-label { font-size:10px; letter-spacing:1.5px; color:var(--muted); margin-top:4px; }
+  .addiction-badge { display:inline-flex; align-items:center; gap:8px; padding:8px 20px; border-radius:100px; font-family:'Syne',sans-serif; font-weight:700; font-size:14px; letter-spacing:1px; text-transform:uppercase; margin-bottom:8px; transition:background .5s,color .5s; }
+  .addiction-badge.Low    { background:rgba(0,229,160,.12); color:var(--low); }
+  .addiction-badge.Medium { background:rgba(245,197,66,.12); color:var(--medium); }
+  .addiction-badge.High   { background:rgba(255,75,110,.12); color:var(--high); }
+  .confidence-text { font-size:12px; color:var(--muted); }
+  .data-source-tag { font-size:10px; color:var(--accent-blue); margin-top:6px; letter-spacing:.5px; }
+
+  /* ── Prob bars ── */
+  .prob-bars-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:24px; }
+  .prob-row { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .prob-row:last-child { margin-bottom:0; }
+  .prob-label { width:60px; font-size:11px; letter-spacing:1px; text-transform:uppercase; }
+  .prob-label.Low{color:var(--low)} .prob-label.Medium{color:var(--medium)} .prob-label.High{color:var(--high)}
+  .prob-bar-bg { flex:1; height:6px; background:var(--surface2); border-radius:3px; overflow:hidden; }
+  .prob-bar-fill { height:100%; border-radius:3px; width:0; transition:width .8s cubic-bezier(.23,1,.32,1); }
+  .prob-bar-fill.Low{background:var(--low)} .prob-bar-fill.Medium{background:var(--medium)} .prob-bar-fill.High{background:var(--high)}
+  .prob-pct { width:40px; text-align:right; font-size:12px; color:var(--muted); }
+
+  /* ── Analysis ── */
+  .analysis-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:24px; }
+  .analysis-tags { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .tag { display:flex; align-items:center; gap:6px; padding:6px 12px; border-radius:8px; font-size:11px; letter-spacing:.5px; border:1px solid; }
+  .tag.Normal   { background:rgba(0,229,160,.07); color:var(--low); border-color:rgba(0,229,160,.2); }
+  .tag.Moderate { background:rgba(245,197,66,.07); color:var(--medium); border-color:rgba(245,197,66,.2); }
+  .tag.High,.tag.Excessive,.tag.Concerning { background:rgba(255,75,110,.07); color:var(--high); border-color:rgba(255,75,110,.2); }
+
+  /* ── Interventions ── */
+  .interventions-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:24px; }
+  .intervention-list { display:flex; flex-direction:column; gap:10px; margin-top:14px; }
+  .intervention-item { display:flex; align-items:flex-start; gap:12px; padding:12px 14px; background:var(--surface2); border-radius:10px; font-size:13px; line-height:1.5; border:1px solid var(--border); animation:slideIn .4s ease both; }
+  @keyframes slideIn { from{opacity:0;transform:translateX(10px)} to{opacity:1;transform:translateX(0)} }
+
+  /* ── Chart ── */
+  .chart-section { grid-column:1/-1; background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:28px; }
+  .chart-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+  .chart-source-pill { font-size:10px; padding:4px 10px; border-radius:100px; letter-spacing:.5px; }
+  .chart-source-pill.real { background:rgba(0,229,160,.1); color:var(--accent-green); border:1px solid rgba(0,229,160,.2); }
+  .chart-source-pill.demo { background:rgba(90,112,128,.1); color:var(--muted); border:1px solid var(--border); }
+  .chart-bars { display:flex; align-items:flex-end; gap:12px; height:120px; }
+  .chart-bar-col { flex:1; display:flex; flex-direction:column; align-items:center; gap:8px; height:100%; justify-content:flex-end; }
+  .chart-bar-val { font-size:10px; color:var(--muted); }
+  .chart-bar { width:100%; border-radius:6px 6px 0 0; transition:height 1s cubic-bezier(.23,1,.32,1); min-height:6px; position:relative; cursor:pointer; }
+  .chart-bar.Low    { background:linear-gradient(180deg,var(--low),rgba(0,229,160,.4)); }
+  .chart-bar.Medium { background:linear-gradient(180deg,var(--medium),rgba(245,197,66,.4)); }
+  .chart-bar.High   { background:linear-gradient(180deg,var(--high),rgba(255,75,110,.4)); }
+  .chart-day { font-size:11px; color:var(--muted); letter-spacing:.5px; }
+
+  /* ── History tab ── */
+  .history-section { grid-column:1/-1; }
+  .history-table { width:100%; border-collapse:collapse; margin-top:14px; }
+  .history-table th { text-align:left; font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); padding:8px 16px; border-bottom:1px solid var(--border); }
+  .history-table td { padding:12px 16px; font-size:13px; border-bottom:1px solid rgba(255,255,255,.04); }
+  .history-table tr:last-child td { border-bottom:none; }
+  .level-pill { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:100px; font-size:11px; font-weight:600; }
+  .level-pill.Low    { background:rgba(0,229,160,.1); color:var(--low); }
+  .level-pill.Medium { background:rgba(245,197,66,.1); color:var(--medium); }
+  .level-pill.High   { background:rgba(255,75,110,.1); color:var(--high); }
+
+  /* ── Placeholder ── */
+  .placeholder { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:60px 24px; text-align:center; color:var(--muted); gap:16px; }
+  .placeholder-icon { font-size:48px; animation:float 3s ease-in-out infinite; }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+  .placeholder p { font-size:13px; max-width:200px; }
+
+  .error-msg { background:rgba(255,75,110,.1); border:1px solid rgba(255,75,110,.3); color:var(--high); padding:12px 16px; border-radius:10px; font-size:13px; margin-top:12px; display:none; }
+
+  .empty-state { text-align:center; padding:40px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">📱</div>
+      <div class="logo-text">Digit<span>Detox</span></div>
+    </div>
+    <div class="header-right">
+      <div class="phone-badge checking" id="phoneBadge">
+        <span id="phoneBadgeIcon">⏳</span>
+        <span id="phoneBadgeText">CHECKING...</span>
+      </div>
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        AI MODEL ACTIVE
+      </div>
+    </div>
+  </header>
+
+  <!-- Live Data Banner -->
+  <div class="live-banner" id="liveBanner">
+    <div class="live-banner-dot"></div>
+    <div class="live-banner-text">📱 Live phone data loaded — form auto-filled with your real usage</div>
+    <div class="live-banner-time" id="liveBannerTime"></div>
+  </div>
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1>Detect Your <span class="highlight">Digital<br/>Addiction</span> Risk</h1>
+    <p>Connect your Android phone for real-time analysis, or enter data manually.</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('analyze', this)">🧠 Analyze</button>
+    <button class="tab" onclick="switchTab('history', this)">📅 History</button>
+    <button class="tab" onclick="switchTab('setup', this)">⚙️ Setup</button>
+  </div>
+
+  <!-- TAB: Analyze -->
+  <div id="tab-analyze">
+  <div class="main-grid">
+
+    <!-- INPUT CARD -->
+    <div class="card">
+      <div class="card-label">Usage Data Input</div>
+
+      <!-- Source toggle -->
+      <div class="source-row">
+        <span class="source-label">DATA SOURCE</span>
+        <div class="source-toggle">
+          <button class="src-btn active" id="btnManual" onclick="setSource('manual')">✏️ MANUAL</button>
+          <button class="src-btn" id="btnPhone" onclick="setSource('phone')">📱 PHONE</button>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label>Screen Time / Day</label>
+          <div class="field-wrapper">
+            <input type="number" id="screen_time" value="6" min="0" max="24" step="0.1" />
+            <span class="field-unit">hrs</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>App Opens / Day</label>
+          <div class="field-wrapper">
+            <input type="number" id="app_opens" value="60" min="0" max="200" />
+            <span class="field-unit">×</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Night Usage</label>
+          <div class="field-wrapper">
+            <input type="number" id="night_usage" value="1" min="0" max="6" step="0.1" />
+            <span class="field-unit">hrs</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Social Media</label>
+          <div class="field-wrapper">
+            <input type="number" id="social_media_time" value="2.5" min="0" max="12" step="0.1" />
+            <span class="field-unit">hrs</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sliders-section">
+        <div class="slider-field">
+          <label>Notifications Checked / Day — <span id="notif-val">80</span>×</label>
+          <div class="range-row">
+            <input type="range" id="notifications_checked" min="0" max="200" value="80"
+              oninput="document.getElementById('notif-val').textContent=this.value" />
+          </div>
+        </div>
+        <div class="slider-field">
+          <label>Longest Session — <span id="session-val">90</span> min</label>
+          <div class="range-row">
+            <input type="range" id="longest_session" min="5" max="300" value="90"
+              oninput="document.getElementById('session-val').textContent=this.value" />
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-analyze" onclick="analyze()" id="analyzeBtn">
+        <span id="btn-text">⚡ Analyze Now</span>
+        <div class="spinner" id="spinner"></div>
+      </button>
+      <div class="error-msg" id="errorMsg"></div>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="results-panel" id="resultsPanel">
+      <div class="card" id="placeholder">
+        <div class="placeholder">
+          <div class="placeholder-icon">🧠</div>
+          <p>Enter your usage data and click Analyze to see your addiction risk</p>
+        </div>
+      </div>
+
+      <div class="risk-meter-card" id="riskCard" style="display:none;">
+        <div class="card-label" style="justify-content:center;">Addiction Risk Score</div>
+        <div class="risk-score-circle" id="riskCircle">
+          <div class="score-num" id="scoreNum">0</div>
+          <div class="score-label">RISK SCORE</div>
+        </div>
+        <div class="addiction-badge" id="addictionBadge">—</div>
+        <div class="confidence-text" id="confidenceText"></div>
+        <div class="data-source-tag" id="dataSourceTag"></div>
+      </div>
+
+      <div class="prob-bars-card" id="probCard" style="display:none;">
+        <div class="card-label">Prediction Breakdown</div>
+        <div class="prob-row">
+          <span class="prob-label Low">Low</span>
+          <div class="prob-bar-bg"><div class="prob-bar-fill Low" id="barLow"></div></div>
+          <span class="prob-pct" id="pctLow">0%</span>
+        </div>
+        <div class="prob-row">
+          <span class="prob-label Medium">Medium</span>
+          <div class="prob-bar-bg"><div class="prob-bar-fill Medium" id="barMedium"></div></div>
+          <span class="prob-pct" id="pctMedium">0%</span>
+        </div>
+        <div class="prob-row">
+          <span class="prob-label High">High</span>
+          <div class="prob-bar-bg"><div class="prob-bar-fill High" id="barHigh"></div></div>
+          <span class="prob-pct" id="pctHigh">0%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analysis tags -->
+    <div class="analysis-card" id="analysisCard" style="display:none; grid-column:1/-1;">
+      <div class="card-label">Behavioral Analysis</div>
+      <div class="analysis-tags" id="analysisTags"></div>
+    </div>
+
+    <!-- Interventions -->
+    <div class="interventions-card" id="interventionsCard" style="display:none; grid-column:1/-1;">
+      <div class="card-label">Recommended Interventions</div>
+      <div class="intervention-list" id="interventionList"></div>
+    </div>
+
+    <!-- Weekly Chart -->
+    <div class="chart-section">
+      <div class="chart-header">
+        <div class="card-label" style="margin:0;">Weekly Usage Overview</div>
+        <div class="chart-source-pill demo" id="chartSourcePill">DEMO DATA</div>
+      </div>
+      <div class="chart-bars" id="chartBars"></div>
+    </div>
+
+  </div>
+  </div><!-- end tab-analyze -->
+
+  <!-- TAB: History -->
+  <div id="tab-history" style="display:none;">
+    <div class="card history-section">
+      <div class="card-label">Phone Sync History</div>
+      <div id="historyContent">
+        <div class="empty-state">📡 No history yet. Connect your phone and run android_bridge.py</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: Setup -->
+  <div id="tab-setup" style="display:none;">
+    <div class="main-grid">
+      <div class="card" style="grid-column:1/-1;">
+        <div class="card-label">How to Connect Your Phone</div>
+
+        <div style="display:flex;flex-direction:column;gap:20px;margin-top:8px;">
+
+          <div style="display:flex;gap:16px;align-items:flex-start;padding:16px;background:var(--surface2);border-radius:12px;border:1px solid var(--border);">
+            <div style="width:32px;height:32px;background:rgba(0,229,160,.15);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">1</div>
+            <div>
+              <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">Enable USB Debugging on Phone</div>
+              <div style="font-size:12px;color:var(--muted);line-height:1.7;">Settings → About Phone → tap Build Number 7 times → Developer Options → USB Debugging ON</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:16px;align-items:flex-start;padding:16px;background:var(--surface2);border-radius:12px;border:1px solid var(--border);">
+            <div style="width:32px;height:32px;background:rgba(0,229,160,.15);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">2</div>
+            <div>
+              <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">Install ADB on PC</div>
+              <div style="font-size:12px;color:var(--muted);line-height:1.7;">Download Platform Tools from developer.android.com/tools/releases/platform-tools<br/>Add adb to your system PATH</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:16px;align-items:flex-start;padding:16px;background:var(--surface2);border-radius:12px;border:1px solid var(--border);">
+            <div style="width:32px;height:32px;background:rgba(0,229,160,.15);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">3</div>
+            <div>
+              <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">Connect Phone via USB & Run Bridge</div>
+              <div style="font-size:12px;color:var(--muted);line-height:1.7;">Connect USB cable. Accept ADB authorization on phone.</div>
+              <div style="background:#080c10;border-radius:8px;padding:10px 14px;margin-top:10px;font-size:12px;color:var(--accent-green);border:1px solid rgba(0,229,160,.15);">
+                $ adb devices<br/>
+                $ pip install requests<br/>
+                $ python android_bridge.py
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:16px;align-items:flex-start;padding:16px;background:var(--surface2);border-radius:12px;border:1px solid var(--border);">
+            <div style="width:32px;height:32px;background:rgba(0,229,160,.15);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">4</div>
+            <div>
+              <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">Dashboard Auto-Updates</div>
+              <div style="font-size:12px;color:var(--muted);line-height:1.7;">Once bridge is running, this dashboard auto-refreshes with real phone data every 30 minutes. The form fields will fill automatically and show your real addiction risk.</div>
+            </div>
+          </div>
+
+          <div style="padding:14px 18px;background:rgba(62,207,255,.06);border-radius:12px;border:1px solid rgba(62,207,255,.15);">
+            <div style="font-size:12px;color:var(--accent-blue);">💡 <strong>No phone?</strong> android_bridge.py also has a DEMO MODE that simulates real phone data so you can test the full pipeline without a device.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- container -->
+
+<script>
+const API = "http://localhost:5000";
+let currentSource = "manual";
+let phoneDataLoaded = false;
+
+// ── Tab switching ──────────────────────────────────
+function switchTab(name, el) {
+  document.querySelectorAll('[id^=tab-]').forEach(t => t.style.display = 'none');
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).style.display = 'block';
+  el.classList.add('active');
+  if (name === 'history') loadHistory();
+}
+
+// ── Source toggle ──────────────────────────────────
+function setSource(src) {
+  currentSource = src;
+  document.getElementById('btnManual').classList.toggle('active', src === 'manual');
+  document.getElementById('btnPhone').classList.toggle('active', src === 'phone');
+  if (src === 'phone') fetchLatestPhoneData();
+}
+
+// ── Phone connection check ─────────────────────────
+async function checkPhoneConnection() {
+  const badge     = document.getElementById('phoneBadge');
+  const badgeIcon = document.getElementById('phoneBadgeIcon');
+  const badgeText = document.getElementById('phoneBadgeText');
+  try {
+    const res  = await fetch(`${API}/health`);
+    const data = await res.json();
+    if (data.phone_connected) {
+      badge.className     = 'phone-badge connected';
+      badgeIcon.textContent = '📱';
+      badgeText.textContent = 'PHONE LIVE';
+    } else {
+      badge.className     = 'phone-badge disconnected';
+      badgeIcon.textContent = '📵';
+      badgeText.textContent = 'NO PHONE';
+    }
+  } catch {
+    badge.className     = 'phone-badge disconnected';
+    badgeIcon.textContent = '⚠️';
+    badgeText.textContent = 'OFFLINE';
+  }
+}
+
+// ── Fetch live phone data ──────────────────────────
+async function fetchLatestPhoneData() {
+  try {
+    const res  = await fetch(`${API}/latest_data`);
+    const json = await res.json();
+    if (json.success && json.data) {
+      const d = json.data;
+      // Fill form fields
+      setField('screen_time',       d.screen_time);
+      setField('app_opens',         d.app_opens);
+      setField('night_usage',       d.night_usage);
+      setField('social_media_time', d.social_media_time);
+      setSlider('notifications_checked', 'notif-val', d.notifications_checked);
+      setSlider('longest_session',       'session-val', d.longest_session);
+
+      // Show live banner
+      const banner = document.getElementById('liveBanner');
+      banner.classList.add('show');
+      document.getElementById('liveBannerTime').textContent =
+        json.timestamp ? '@ ' + json.timestamp : '';
+
+      phoneDataLoaded = true;
+      // Auto-analyze with real data
+      if (json.result) renderResults(json.result, 'real_phone');
+    }
+  } catch { /* no phone data yet */ }
+}
+
+function setField(id, val) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.value = val;
+    el.classList.add('from-phone');
+    setTimeout(() => el.classList.remove('from-phone'), 3000);
+  }
+}
+
+function setSlider(id, labelId, val) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.value = Math.round(val);
+    document.getElementById(labelId).textContent = Math.round(val);
+  }
+}
+
+// ── Analyze ───────────────────────────────────────
+async function analyze() {
+  const btn      = document.getElementById('analyzeBtn');
+  const btnText  = document.getElementById('btn-text');
+  const spinner  = document.getElementById('spinner');
+  const errorMsg = document.getElementById('errorMsg');
+
+  const payload = {
+    screen_time:           parseFloat(document.getElementById('screen_time').value) || 0,
+    app_opens:             parseFloat(document.getElementById('app_opens').value) || 0,
+    night_usage:           parseFloat(document.getElementById('night_usage').value) || 0,
+    social_media_time:     parseFloat(document.getElementById('social_media_time').value) || 0,
+    notifications_checked: parseFloat(document.getElementById('notifications_checked').value) || 0,
+    longest_session:       parseFloat(document.getElementById('longest_session').value) || 0,
+  };
+
+  btn.classList.add('loading');
+  btnText.style.display = 'none';
+  spinner.style.display = 'block';
+  errorMsg.style.display = 'none';
+
+  try {
+    const res  = await fetch(`${API}/predict`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error);
+    renderResults(data, currentSource === 'phone' ? 'real_phone' : 'manual');
+  } catch (err) {
+    errorMsg.textContent = '⚠ Cannot connect to backend. Make sure Flask is running on port 5000.';
+    errorMsg.style.display = 'block';
+  } finally {
+    btn.classList.remove('loading');
+    btnText.style.display = 'block';
+    spinner.style.display = 'none';
+  }
+}
+
+// ── Render Results ─────────────────────────────────
+function renderResults(data, source) {
+  const level    = data.addiction_level;
+  const colorMap = { Low: 'var(--low)', Medium: 'var(--medium)', High: 'var(--high)' };
+  const glowMap  = { Low: '0 0 40px rgba(0,229,160,.3)', Medium: '0 0 40px rgba(245,197,66,.3)', High: '0 0 40px rgba(255,75,110,.3)' };
+
+  document.getElementById('placeholder').style.display   = 'none';
+  document.getElementById('riskCard').style.display       = 'block';
+  document.getElementById('probCard').style.display       = 'block';
+  document.getElementById('analysisCard').style.display   = 'block';
+  document.getElementById('interventionsCard').style.display = 'block';
+
+  const circle  = document.getElementById('riskCircle');
+  const scoreEl = document.getElementById('scoreNum');
+  circle.style.borderColor = colorMap[level];
+  circle.style.boxShadow   = glowMap[level];
+  scoreEl.style.color      = colorMap[level];
+
+  // Animate counter
+  let start = 0;
+  const target = data.risk_score;
+  const step = (ts) => {
+    if (!step.s) step.s = ts;
+    const p = Math.min((ts - step.s) / 1200, 1);
+    scoreEl.textContent = Math.round(p * target);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+
+  const icons = { Low: '✅', Medium: '⚠️', High: '🚨' };
+  const badge = document.getElementById('addictionBadge');
+  badge.className   = `addiction-badge ${level}`;
+  badge.textContent = `${icons[level]} ${level} Addiction`;
+
+  document.getElementById('confidenceText').textContent = `Confidence: ${data.confidence}%`;
+  document.getElementById('dataSourceTag').textContent  =
+    source === 'real_phone' ? '📱 Source: Real Phone Data' : '✏️ Source: Manual Input';
+
+  ['Low','Medium','High'].forEach(k => {
+    document.getElementById(`bar${k}`).style.width  = data.probabilities[k] + '%';
+    document.getElementById(`pct${k}`).textContent  = data.probabilities[k] + '%';
+  });
+
+  const tags = document.getElementById('analysisTags');
+  tags.innerHTML = '';
+  const a = data.analysis;
+  [
+    { label: `📱 Screen Time: ${a.screen_time_status}`,   cls: a.screen_time_status },
+    { label: `🌙 Night Usage: ${a.night_usage_status}`,   cls: a.night_usage_status },
+    { label: `📲 Social Media: ${a.social_media_status}`, cls: a.social_media_status },
+  ].forEach(t => {
+    const el = document.createElement('div');
+    el.className   = `tag ${t.cls}`;
+    el.textContent = t.label;
+    tags.appendChild(el);
+  });
+
+  const list = document.getElementById('interventionList');
+  list.innerHTML = '';
+  data.interventions.forEach((item, i) => {
+    const el = document.createElement('div');
+    el.className = 'intervention-item';
+    el.style.animationDelay = `${i * 80}ms`;
+    el.textContent = item;
+    list.appendChild(el);
+  });
+}
+
+// ── Chart ─────────────────────────────────────────
+async function buildChart() {
+  try {
+    const res  = await fetch(`${API}/stats`);
+    const data = await res.json();
+    renderChart(data.weekly_usage);
+    const pill = document.getElementById('chartSourcePill');
+    if (data.source === 'real') {
+      pill.className   = 'chart-source-pill real';
+      pill.textContent = '📱 REAL DATA';
+    }
+  } catch {
+    renderChart([
+      {day:'Mon',hours:4.2,level:'Low'},
+      {day:'Tue',hours:5.8,level:'Medium'},
+      {day:'Wed',hours:7.1,level:'High'},
+      {day:'Thu',hours:6.5,level:'Medium'},
+      {day:'Fri',hours:8.3,level:'High'},
+      {day:'Sat',hours:9.1,level:'High'},
+      {day:'Sun',hours:3.9,level:'Low'},
+    ]);
+  }
+}
+
+function renderChart(data) {
+  const maxH = Math.max(...data.map(d => d.hours));
+  const cont = document.getElementById('chartBars');
+  cont.innerHTML = '';
+  data.forEach((d, i) => {
+    const pct = (d.hours / maxH) * 100;
+    const col = document.createElement('div');
+    col.className = 'chart-bar-col';
+    col.innerHTML = `
+      <span class="chart-bar-val">${d.hours}h</span>
+      <div class="chart-bar ${d.level}" style="height:0%" data-tip="${d.hours}h — ${d.level}"></div>
+      <span class="chart-day">${d.day}</span>`;
+    cont.appendChild(col);
+    setTimeout(() => col.querySelector('.chart-bar').style.height = pct + '%', 100 + i * 80);
+  });
+}
+
+// ── History tab ───────────────────────────────────
+async function loadHistory() {
+  try {
+    const res  = await fetch(`${API}/history`);
+    const data = await res.json();
+    const cont = document.getElementById('historyContent');
+    if (!data.history || data.history.length === 0) {
+      cont.innerHTML = '<div class="empty-state">📡 No history yet. Run android_bridge.py to start syncing.</div>';
+      return;
+    }
+    const rows = data.history.map(h => `
+      <tr>
+        <td>${h.timestamp || '—'}</td>
+        <td>${h.hours} hrs</td>
+        <td><span class="level-pill ${h.level}">${h.level}</span></td>
+        <td>${h.day}</td>
+      </tr>`).join('');
+    cont.innerHTML = `
+      <table class="history-table">
+        <thead><tr><th>Timestamp</th><th>Screen Time</th><th>Level</th><th>Day</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  } catch {
+    document.getElementById('historyContent').innerHTML =
+      '<div class="empty-state">⚠️ Could not load history. Is the backend running?</div>';
+  }
+}
+
+// ── Init ──────────────────────────────────────────
+buildChart();
+checkPhoneConnection();
+fetchLatestPhoneData();
+
+// Re-check every 30 minutes
+setInterval(() => {
+  checkPhoneConnection();
+  if (currentSource === 'phone') fetchLatestPhoneData();
+  buildChart();
+}, 1800000);
+
+// Re-check connection every 10 seconds
+setInterval(checkPhoneConnection, 10000);
+</script>
+</body>
+</html>
